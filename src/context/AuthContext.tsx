@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { getMockUser, isMockAuthEnabled } from "@/lib/mockAuth";
 
 interface AuthContextType {
     user: User | null;
@@ -16,11 +17,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const unsub = onAuthStateChanged(auth, (u) => {
-            setUser(u);
+        // Se mock auth está habilitado, usa localStorage
+        if (isMockAuthEnabled()) {
+            const mockUser = getMockUser();
+            if (mockUser) {
+                // Cria um objeto User fake para compatibilidade
+                setUser({
+                    uid: mockUser.uid,
+                    email: mockUser.email,
+                } as User);
+            }
             setLoading(false);
-        });
-        return unsub;
+        } else {
+            // Caso contrário usa Firebase normalmente
+            const unsub = onAuthStateChanged(auth, (u) => {
+                setUser(u);
+                setLoading(false);
+            });
+            return unsub;
+        }
     }, []);
 
     return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;
